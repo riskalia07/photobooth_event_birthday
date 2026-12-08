@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#d48dee">
+  <title>Photobooth · photobooth⋆.˚</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f1e6ff;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .gradient-bg-mobile {
+      background: radial-gradient(circle at 20% 30%, #f5d0ff, #e0aaff 80%, #c77dff);
+    }
+    .camera-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 380px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+      border-radius: 1.75rem;
+      box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(255,255,240,0.5);
+    }
+    /* Preview TIDAK mirror (sama persis dengan hasil foto) */
+    #videoPreview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 1.5rem;
+      background: #1a1a2e;
+      border: 3px solid white;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.3);
+       transform: scaleX(-1);
+    }
+    .frame-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      border-radius: 1.5rem;
+    }
+    .cam-msg {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      color: white;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(26, 26, 46, 0.85);
+      border-radius: 1.5rem;
+      z-index: 5;
+    }
+    .photo-card {
+      background: rgba(255,255,245,0.95);
+      backdrop-filter: blur(2px);
+      border-radius: 1.25rem;
+      padding: 8px;
+      transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+      flex-shrink: 0;
+      width: 130px;
+    }
+    .photo-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 0.9rem;
+      border: 2px solid #ffffff;
+      background: #f3e8ff;
+    }
+    .frame-option {
+  width: 64px;
+  height: 64px;
+  border-radius: 1rem;
+  border: 3px solid rgba(255,255,255,0.5);
+  background: rgba(255,255,255,0.4);
+  overflow: hidden;
+  cursor: pointer;
+  transition: 0.15s;
+  flex-shrink: 0;
+  padding: 0;
+  position: relative;
+}
+.frame-option img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.frame-option.active {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79,70,229,0.35);
+  transform: scale(1.06);
+}
+.frame-option:active { transform: scale(0.94); }
+.frame-option .none-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #374151;
+}
+    .download-btn-mini {
+      background: #3b82f6;
+      color: white;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 6px 0;
+      border-radius: 60px;
+      text-align: center;
+      margin-top: 8px;
+      cursor: pointer;
+      transition: 0.1s linear;
+      width: 100%;
+      display: block;
+    }
+    .download-btn-mini:active { transform: scale(0.96); background: #2563eb; }
+    .gallery-horizontal {
+      display: flex;
+      flex-direction: row;
+      gap: 14px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      padding: 8px 12px 16px 12px;
+      scrollbar-width: thin;
+    }
+    .gallery-horizontal .photo-card { scroll-snap-align: start; flex-shrink: 0; }
+    .control-pill {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      border-radius: 60px;
+      padding: 4px 12px;
+      border: 1px solid rgba(255,255,255,0.6);
+    }
+    button, select, input { font-size: 16px; }
+    @media (max-width: 500px) {
+      .photo-card { width: 110px; }
+      .download-btn-mini { font-size: 0.65rem; padding: 5px 0; }
+      .camera-wrapper { max-width: 92%; }
+    }
+    @media (max-width: 400px) {
+      .photo-card { width: 100px; }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-[#f9ecff] to-[#e3c9ff] min-h-screen">
+
+  <main class="max-w-3xl mx-auto px-3 py-5 md:py-8">
+    <div class="gradient-bg-mobile rounded-[2rem] shadow-2xl p-5 md:p-7 flex flex-col items-center gap-5 transition-all">
+
+      <div class="text-center">
+        <h1 class="text-5xl md:text-6xl font-light text-white drop-shadow-lg tracking-tight">⋆｡‧˚ʚphotoboothɞ˚‧｡⋆</h1>
+        <p class="text-white/80 text-sm mt-1 font-medium">pilih frame • filter • Capture</p>
+      </div>
+
+      <!-- AREA KAMERA + FRAME OVERLAY -->
+      <div class="camera-wrapper">
+        <video id="videoPreview" autoplay playsinline muted></video>
+        <img src="frame.png" alt="photo frame" class="frame-overlay" id="frameOverlayImg" onerror="this.style.display='none'">
+        <div id="camMsg" class="cam-msg"></div>
+      </div>
+      <!-- Pilih frame -->
+<div class="w-full">
+  <p class="text-white/90 text-xs font-semibold text-center mb-2 drop-shadow">🖼️ Pilih frame</p>
+  <div id="frameSelector" class="flex gap-3 justify-center overflow-x-auto no-scrollbar py-1">
+    <button type="button" class="frame-option active" data-frame="frame.png" aria-label="Frame 1">
+      <img src="frame.png" alt="Frame 1" onerror="this.style.display='none'">
+    </button>
+    <button type="button" class="frame-option" data-frame="frame2.png" aria-label="Frame 2">
+      <img src="frame2.png" alt="Frame 2" onerror="this.style.display='none'">
+    </button>
+    <button type="button" class="frame-option" data-frame="frame3.png" aria-label="Frame 3">
+      <img src="frame3.png" alt="Frame 3" onerror="this.style.display='none'">
+    </button>
+    <button type="button" class="frame-option" data-frame="frame4.png" aria-label="Frame 4">
+      <img src="frame4.png" alt="Frame 4" onerror="this.style.display='none'">
+    </button>
+    <button type="button" class="frame-option" data-frame="" aria-label="Tanpa frame">
+      <div class="none-label">Tanpa<br>frame</div>
+    </button>
+  </div>
+</div>
+
+      <!-- Kontrol -->
+      <div class="flex flex-col sm:flex-row gap-3 w-full justify-center items-center mt-1">
+        <div class="relative w-full sm:w-auto">
+          <select id="filterSelect" class="control-pill w-full sm:w-44 text-sm font-semibold text-gray-800 py-2.5 px-4 outline-none focus:ring-2 focus:ring-blue-300 cursor-pointer appearance-none bg-white/80">
+            <option value="none">☁︎ Normal</option>
+            <option value="grayscale(100%)">🖤 Grayscale</option>
+            <option value="sepia(100%)">🤎 Sepia</option>
+            <option value="brightness(115%) contrast(105%)">☀️ Bright+</option>
+            <option value="contrast(125%)">⚡ High Contrast</option>
+            <option value="brightness(1.04) contrast(92%) saturate(78%) hue-rotate(12deg)">❄️ Cool Ice</option>
+            <option value="saturate(150%) hue-rotate(10deg) brightness(102%)">🍁 Warm Gold</option>
+            <option value="grayscale(50%) contrast(110%)">🎞️ Vintage</option>
+          </select>
+        </div>
+
+        <div class="control-pill flex items-center gap-2 bg-white/80 px-4 py-1.5">
+          <span class="text-gray-700 text-base">⏱️</span>
+          <input id="timerInput" type="number" min="0" max="12" value="0" step="1" class="w-14 text-center font-mono font-bold text-gray-800 bg-transparent focus:outline-none text-base">
+          <span class="text-xs text-gray-600">dtk</span>
+        </div>
+
+        <button id="captureButton" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-all flex items-center gap-2 text-lg justify-center w-full sm:w-auto">
+          <span>ᯓ✦∘˙</span> Capture
+        </button>
+      </div>
+
+      <!-- GALERI -->
+      <div class="w-full mt-3">
+        <div class="flex justify-between items-center px-1 mb-2">
+          <h2 class="text-white font-semibold text-base md:text-lg drop-shadow flex items-center gap-1">⌗ ⋮ photo mu❤︎</h2>
+          <button id="clearAllBtn" class="text-xs bg-white/30 hover:bg-white/50 rounded-full px-3 py-1.5 text-gray-800 font-medium transition active:scale-95">
+            Hapus semua
+          </button>
+        </div>
+
+        <div id="photoGallery" class="gallery-horizontal no-scrollbar rounded-2xl bg-black/20 backdrop-blur-sm min-h-[180px] items-center">
+          <div id="emptyGalleryMsg" class="text-white/80 text-sm italic text-center w-full py-8 whitespace-nowrap">.✦ ݁˖Belum ada foto, klik Capture.✦ ݁˖</div>
+        </div>
+        <p class="text-[11px] text-white/70 text-center mt-2">Geser ke kanan untuk lihat semua foto →</p>
+      </div>
+    </div>
+    <div class="text-center text-gray-600 text-[11px] mt-4 opacity-70">tag me x : strawberryna_7 and meowjay_7</div>
+  </main>
+
+  <script>
+    (function () {
+      // ---------- DOM ----------
+      const video = document.getElementById('videoPreview');
+      const camMsg = document.getElementById('camMsg');
+      const captureBtn = document.getElementById('captureButton');
+      const filterSelect = document.getElementById('filterSelect');
+      const timerInput = document.getElementById('timerInput');
+      const galleryContainer = document.getElementById('photoGallery');
+      const clearAllBtn = document.getElementById('clearAllBtn');
+
+      // ---------- State ----------
+      let mediaStream = null;
+      let isProcessing = false;
+      let countdownInterval = null;
+               // undefined = belum dicoba, null = tidak ada, Image = siap
+
+      const EMPTY_HTML = '✨ Belum ada foto, klik Capture ✨';
+      const EMPTY_CLASS = 'text-white/80 text-sm italic text-center w-full py-8 whitespace-nowrap';
+
+      // ---------- Pesan di atas area kamera ----------
+      function showCamMessage(text) {
+        camMsg.textContent = text;
+        camMsg.style.display = 'flex';
+      }
+      function hideCamMessage() {
+        camMsg.style.display = 'none';
+      }
+
+      // ---------- Frame (di-cache supaya tidak load ulang tiap capture) ----------
+      let currentFrame = 'frame.png';   // '' = tanpa frame
+const frameCache = {};            // satu cache per nama file
+
+function loadFrameOnce(src) {
+  if (!src) return Promise.resolve(null);
+  if (frameCache[src] !== undefined) return Promise.resolve(frameCache[src]);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { frameCache[src] = img; resolve(img); };
+    img.onerror = () => {
+      console.warn('Frame tidak ditemukan: ' + src);
+      frameCache[src] = null;
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+function setFrame(src) {
+  currentFrame = src;
+  const overlay = document.getElementById('frameOverlayImg');
+  if (src) {
+    overlay.style.display = '';
+    overlay.src = src;
+  } else {
+    overlay.style.display = 'none';
+  }
+  document.querySelectorAll('.frame-option').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.frame === src);
+  });
+}
+
+document.querySelectorAll('.frame-option').forEach(btn => {
+  btn.addEventListener('click', () => setFrame(btn.dataset.frame));
+});
+      // ---------- Kamera ----------
+      async function initMobileCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showCamMessage('Kamera tidak didukung. Buka lewat HTTPS atau localhost, lalu coba lagi.');
+          captureBtn.disabled = true;
+          return;
+        }
+
+        try {
+          if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+
+          let stream;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
+              audio: false
+            });
+          } catch (firstErr) {
+            // fallback: kamera apa pun yang tersedia (misal di laptop)
+            console.warn('Constraint pertama gagal, coba fallback:', firstErr);
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          }
+
+          mediaStream = stream;
+          video.srcObject = stream;
+          await video.play();
+          hideCamMessage();
+          captureBtn.disabled = false;
+          applyFilterToPreview();
+        } catch (err) {
+          console.error('Camera error:', err);
+          let msg = 'Tidak bisa mengakses kamera.';
+          if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+            msg = 'Izin kamera ditolak. Aktifkan izin kamera di pengaturan browser, lalu muat ulang halaman.';
+          } else if (err && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError')) {
+            msg = 'Kamera tidak ditemukan di perangkat ini.';
+          } else if (err && (err.name === 'NotReadableError' || err.name === 'TrackStartError')) {
+            msg = 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi itu lalu muat ulang.';
+          }
+          showCamMessage(msg);
+          captureBtn.disabled = true;
+        }
+      }
+
+      function applyFilterToPreview() {
+        video.style.filter = filterSelect.value === 'none' ? '' : filterSelect.value;
+      }
+      filterSelect.addEventListener('change', applyFilterToPreview);
+
+      // ---------- Capture (tanpa mirror) ----------
+      async function capturePhotoWithFrame() {
+        if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+          alert('Kamera belum siap, tunggu sebentar.');
+          return null;
+        }
+
+        const targetSize = 1080;
+        const canvas = document.createElement('canvas');
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+        const ctx = canvas.getContext('2d');
+
+        const vidW = video.videoWidth;
+        const vidH = video.videoHeight;
+
+        // crop tengah ke rasio 1:1
+        let sx = 0, sy = 0, sWidth = vidW, sHeight = vidH;
+        if (vidW > vidH) {
+          sWidth = vidH;
+          sx = (vidW - vidH) / 2;
+        } else if (vidH > vidW) {
+          sHeight = vidW;
+          sy = (vidH - vidW) / 2;
+        }
+
+        // filter hanya untuk video, frame digambar sesudahnya tanpa filter
+        // gambar video dibalik (mirror) supaya sama dengan preview
+ctx.save();
+ctx.translate(targetSize, 0);
+ctx.scale(-1, 1);
+ctx.filter = filterSelect.value;
+ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, targetSize, targetSize);
+ctx.restore();
+ctx.filter = 'none';
+
+        const frameImg = await loadFrameOnce(currentFrame);
+if (frameImg) {
+  ctx.drawImage(frameImg, 0, 0, targetSize, targetSize);
+}
+        return canvas.toDataURL('image/png');
+      }
+
+      // ---------- Galeri ----------
+      function removeEmptyMsg() {
+        const el = document.getElementById('emptyGalleryMsg');
+        if (el) el.remove();
+      }
+
+      function showEmptyMsg() {
+        if (document.getElementById('emptyGalleryMsg')) return;
+        const div = document.createElement('div');
+        div.id = 'emptyGalleryMsg';
+        div.className = EMPTY_CLASS;
+        div.textContent = EMPTY_HTML;
+        galleryContainer.appendChild(div);
+      }
+
+      function addPhotoToGallery(imageDataURL) {
+        removeEmptyMsg();
+
+        const card = document.createElement('div');
+        card.className = 'photo-card';
+
+        const img = document.createElement('img');
+        img.src = imageDataURL;
+        img.alt = 'photobooth moment';
+
+        const downloadBtn = document.createElement('div');
+        downloadBtn.className = 'download-btn-mini';
+        downloadBtn.textContent = '💾 Simpan';
+        downloadBtn.setAttribute('role', 'button');
+        downloadBtn.setAttribute('aria-label', 'download foto');
+
+        downloadBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const link = document.createElement('a');
+          link.href = imageDataURL;
+          const ts = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+          link.download = 'photobooth_' + ts + '.png';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        });
+
+        card.appendChild(img);
+        card.appendChild(downloadBtn);
+        galleryContainer.appendChild(card);
+
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+
+      function clearAllPhotos() {
+        galleryContainer.innerHTML = '';
+        showEmptyMsg();
+      }
+
+      // ---------- Timer & capture ----------
+      function resetCaptureButtonUI() {
+        captureBtn.disabled = false;
+        captureBtn.innerHTML = '<span>📷</span> Capture';
+        isProcessing = false;
+      }
+
+      async function doCapture() {
+        try {
+          const imageData = await capturePhotoWithFrame();
+          if (imageData) addPhotoToGallery(imageData);
+        } catch (err) {
+          console.error('Capture error:', err);
+          alert('Terjadi kesalahan saat mengambil foto.');
+        } finally {
+          resetCaptureButtonUI();
+        }
+      }
+
+      function executeDirectCapture() {
+        if (isProcessing) return;
+        isProcessing = true;
+        captureBtn.disabled = true;
+        captureBtn.innerHTML = '<span>⏺</span> Memotret...';
+        doCapture();
+      }
+
+      function startTimerCountdown(seconds) {
+        if (isProcessing) return;
+        isProcessing = true;
+        let remaining = seconds;
+        captureBtn.disabled = true;
+        captureBtn.innerHTML = '<span>⏱️</span> ' + remaining + ' detik';
+
+        countdownInterval = setInterval(() => {
+          remaining--;
+          if (remaining > 0) {
+            captureBtn.innerHTML = '<span>⏱️</span> ' + remaining + ' detik';
+          } else {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+            captureBtn.innerHTML = '<span>⏺</span> Memotret...';
+            doCapture();
+          }
+        }, 1000);
+      }
+
+      function onCaptureTap() {
+        if (isProcessing) return;
+        let timerVal = parseInt(timerInput.value, 10);
+        if (isNaN(timerVal)) timerVal = 0;
+        timerVal = Math.min(Math.max(timerVal, 0), 12);
+
+        if (timerVal > 0) startTimerCountdown(timerVal);
+        else executeDirectCapture();
+      }
+
+      // ---------- Hapus semua ----------
+      clearAllBtn.addEventListener('click', () => {
+        if (galleryContainer.querySelectorAll('.photo-card').length === 0) return;
+        if (confirm('Hapus semua foto dari galeri?')) clearAllPhotos();
+      });
+
+      // ---------- Jalankan ----------
+      captureBtn.addEventListener('click', onCaptureTap);
+      initMobileCamera();
+
+      // matikan kamera saat halaman ditutup
+      window.addEventListener('beforeunload', () => {
+        if (countdownInterval) clearInterval(countdownInterval);
+        if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+      });
+    })();
+  </script>
+</body>
+</html>
